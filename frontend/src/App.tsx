@@ -199,6 +199,7 @@ class App extends Component<{}, AppState> {
   failedConnections: number = 0;
   pingInterval?: NodeJS.Timeout = undefined;
   reconnectOnConnectionClosed: boolean = true;
+  reconnectTimeout?: NodeJS.Timeout = undefined;
   snackbarMessages: number = 0;
   animationQueue: (() => void)[] = [];
   okMessageListeners: (() => void)[] = [];
@@ -225,6 +226,7 @@ class App extends Component<{}, AppState> {
 
     // These are necessary for handling class fields safely (ex: websocket)
     this.onWebSocketClose = this.onWebSocketClose.bind(this);
+    this.onVisibilityChange = this.onVisibilityChange.bind(this);
     this.tryOpenWebSocket = this.tryOpenWebSocket.bind(this);
     this.onClickLeaveLobby = this.onClickLeaveLobby.bind(this);
     this.onClickCopy = this.onClickCopy.bind(this);
@@ -303,6 +305,12 @@ class App extends Component<{}, AppState> {
       console.trace("TryOpenWebsocket URL: " + url);
     }
 
+    // A pending retry would replace the socket opened here.
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = undefined;
+    }
+
     // Close existing websocket
     if (this.websocket) {
       // Clear onClose event to prevent reconnection
@@ -349,6 +357,31 @@ class App extends Component<{}, AppState> {
     }
   }
 
+  componentDidMount() {
+    document.addEventListener("visibilitychange", this.onVisibilityChange);
+  }
+
+  componentWillUnmount() {
+    document.removeEventListener("visibilitychange", this.onVisibilityChange);
+  }
+
+  /**
+   * Called when the tab is hidden or shown.
+   * @effects Reconnects at once, with a fresh set of attempts, if the socket died while the tab was hidden.
+   *          Phone browsers close the socket when the user switches to another app.
+   */
+  onVisibilityChange() {
+    if (
+      document.visibilityState === "visible" &&
+      this.reconnectOnConnectionClosed &&
+      this.websocket &&
+      this.websocket.readyState >= WebSocket.CLOSING
+    ) {
+      this.failedConnections = 0;
+      this.tryOpenWebSocket(this.state.name, this.state.lobby);
+    }
+  }
+
   /**
    * Called when the websocket closes.
    * @effects attempts to reopen the websocket connection.
@@ -382,8 +415,19 @@ class App extends Component<{}, AppState> {
           action: "User lost connection to the server. (>1 attempts)",
         });
       }
+      // Attempts made from a hidden tab would be used up before the user is back.
+      if (document.visibilityState === "hidden") {
+        return;
+      }
+      // Retry at once, then wait 1s, 2s, 4s and 8s so a phone has time to get its network back.
+      const delay =
+        this.failedConnections === 0
+          ? 0
+          : Math.min(1000 * 2 ** (this.failedConnections - 1), 8000);
       this.failedConnections += 1;
-      this.tryOpenWebSocket(this.state.name, this.state.lobby);
+      this.reconnectTimeout = setTimeout(() => {
+        this.tryOpenWebSocket(this.state.name, this.state.lobby);
+      }, delay);
     } else if (this.reconnectOnConnectionClosed) {
       if (DEBUG) {
         console.log("Disconnecting from lobby.");
@@ -839,8 +883,16 @@ class App extends Component<{}, AppState> {
   }
 
   onClickLeaveLobby() {
+    const alreadyClosed = this.websocket?.readyState === WebSocket.CLOSED;
     this.websocket?.close();
     this.reconnectOnConnectionClosed = false;
+    // While waiting to retry, there is no close event coming to leave the page.
+    if (alreadyClosed) {
+      if (this.reconnectTimeout) {
+        clearTimeout(this.reconnectTimeout);
+      }
+      this.onWebSocketClose();
+    }
   }
 
   onClickCopy() {

@@ -155,8 +155,9 @@ public class Lobby implements Serializable {
      *
      */
     synchronized public boolean canAddUserDuringGame(String name) {
-        return (usersInGame.contains(name) && !activeUsernames.contains(name)); // the user was in the game but was
-                                                                                // disconnected.
+        // The user was in the game and has no open connection. activeUsernames is not checked here because
+        // it keeps a disconnected name for PLAYER_TIMEOUT_IN_SEC, which would refuse a quick rejoin.
+        return (usersInGame.contains(name) && !hasUserWithName(name));
     }
 
     /**

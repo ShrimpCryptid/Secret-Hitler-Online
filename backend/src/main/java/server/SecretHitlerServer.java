@@ -413,7 +413,7 @@ public class SecretHitlerServer {
         } else { // the lobby exists
             Lobby lobby = codeToLobby.get(lobbyCode);
 
-            if (lobby.isFull()) {
+            if (!lobby.isInGame() && lobby.isFull()) { // a rejoining player already has a seat
                 ctx.status(489);
                 ctx.result("The lobby is currently full.");
             } else if (lobby.isInGame()) {
@@ -531,7 +531,7 @@ public class SecretHitlerServer {
             logger.debug("FAILED (Repeat username)");
             ctx.session.close(StatusCode.PROTOCOL, "A user with the name " + name + " is already in the lobby.");
             return;
-        } else if (lobby.isFull()) {
+        } else if (!lobby.isInGame() && lobby.isFull()) {
             logger.debug("FAILED (Lobby is full)");
             ctx.session.close(StatusCode.PROTOCOL, "The lobby " + code + " is currently full.");
             return;
