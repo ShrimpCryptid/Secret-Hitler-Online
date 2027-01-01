@@ -72,6 +72,7 @@ public class SecretHitlerServer {
     public static final String COMMAND_REGISTER_PEEK = "register-peek";
 
     public static final String COMMAND_END_TERM = "end-term";
+    public static final String COMMAND_LEAVE_GAME = "leave-game";
 
     private static final String CODE_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTWXYZ"; // u,v characters can look ambiguous
     private static final int CODE_LENGTH = 4;
@@ -688,6 +689,11 @@ public class SecretHitlerServer {
                     case COMMAND_END_TERM:
                         verifyIsPresident(name, lobby);
                         lobby.game().endPresidentialTerm();
+                        break;
+
+                    case COMMAND_LEAVE_GAME: // A bot takes over the seat.
+                        sendOKMessage = false;
+                        lobby.leaveGame(ctx);
                         break;
 
                     case COMMAND_SELECT_ICON:

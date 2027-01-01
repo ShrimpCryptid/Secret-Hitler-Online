@@ -525,6 +525,32 @@ public class Lobby implements Serializable {
     }
 
     /**
+     * Removes a player from the running game for good and hands their seat to a bot, so the others can keep playing.
+     * Once every person has left, the game ends.
+     *
+     * @param context the websocket connection of the player who is leaving.
+     * @throws RuntimeException if there is no game or the user is not in this lobby.
+     * @modifies this
+     */
+    synchronized public void leaveGame(WsContext context) {
+        if (!isInGame() || !hasUser(context)) {
+            throw new RuntimeException("There is no game to leave.");
+        }
+        String username = userToUsername.remove(context);
+        activeUsernames.remove(username);
+        usersInGame.remove(username); // so they cannot rejoin and take the seat back from the bot
+
+        if (usersInGame.isEmpty()) { // everyone left on purpose; a dropped player could still come back
+            game = null;
+            cpuPlayers.clear();
+            return;
+        }
+        CpuPlayer cpu = new CpuPlayer(username);
+        cpu.initialize(game);
+        cpuPlayers.add(cpu);
+    }
+
+    /**
      * Returns the current game.
      * 
      * @throws RuntimeException if called when there is no active game

@@ -120,7 +120,7 @@ public class CpuPlayer implements Serializable, Comparable<CpuPlayer> {
       String lastChancellor = game.getCurrentChancellor();
 
       if (myName.equals(lastPresident)) {
-        if (chancellorChoices.get(0) != chancellorChoices.get(1)) {
+        if (chancellorChoices != null && chancellorChoices.get(0) != chancellorChoices.get(1)) {
           // We tested the chancellor. Did they pass?
           if (game.getLastEnactedPolicy() == Policy.Type.FASCIST) {
             updateReputation(lastChancellor, -3);
